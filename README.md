@@ -54,6 +54,25 @@ Separate adjacent names and groups with ASCII whitespace.
 For the RGB rule, output coordinate `[15,51]` reads input `[17,17,0]`.
 This lookup works without loading the image. A flattened offset is zero-based.
 
+## Trace an offset without an array
+
+Replace `main.mbt` above with this example. The two stages group the same
+billion logical elements differently. Only the shapes are passed in.
+
+```moonbit
+///|
+fn main raise {
+  let a = @moonaxis.compile("x y z -> z (x y)", [1000, 1000, 1000])
+  let b = @moonaxis.compile("z xy -> (xy z)", a.output_shape())
+  let j = a.forward_index(123456789)
+  println(j) // 789123456
+  println(a.backward_index(j)) // 123456789
+  println(a.then(b).forward_index(123456789)) // 123456789
+}
+```
+
+## Validation
+
 * Each side must be nonempty. Each name occurs once on each side. Groups
   cannot nest. No ellipsis, anonymous axes, padding, broadcasting or reduction.
 * Dimensions are positive. At most one name in each input dimension may
