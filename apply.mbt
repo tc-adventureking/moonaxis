@@ -8,8 +8,25 @@ fn Plan::check_length(self : Plan, length : Int32) -> Unit raise AxisError {
 ///|
 /// Build a new array, preserving element identity and leaving the input untouched.
 pub fn[T] Plan::apply(self : Plan, data : Array[T]) -> Array[T] raise AxisError {
+  self.apply_range(data, 0, self.count)
+}
+
+///|
+/// Materialize only the half-open output range [start, stop) from a full input.
+/// Empty ranges, including [size, size), are valid.
+pub fn[T] Plan::apply_range(
+  self : Plan,
+  data : Array[T],
+  start : Int32,
+  stop : Int32,
+) -> Array[T] raise AxisError {
   self.check_length(data.length())
-  Array::makei(self.count, j => data[self.source(j)])
+  guard 0 <= start && start <= stop && stop <= self.count else {
+    raise OutOfBounds(
+      "output range [\{start}, \{stop}) outside [0, \{self.count})",
+    )
+  }
+  Array::makei(stop - start, j => data[self.source(start + j)])
 }
 
 ///|
