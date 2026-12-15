@@ -88,3 +88,35 @@ pub fn Plan::forward_index(self : Plan, index : Int32) -> Int32 raise AxisError 
   }
   i
 }
+
+///|
+/// Invert by reversing the stages and swapping the roles of their strides.
+pub fn Plan::inverse(self : Plan) -> Plan {
+  let stages = self.stages
+    .rev()
+    .map(ds => ds.map(d => Digit::{ radix: d.radix, src: d.dst, dst: d.src, }))
+  { input: self.output, output: self.input, count: self.count, stages, }
+}
+
+///|
+fn Plan::source(self : Plan, index : Int32) -> Int32 {
+  let mut j = index
+  for k = self.stages.length() - 1; k >= 0; k = k - 1 {
+    let mut i = 0
+    for d in self.stages[k] {
+      i += j / d.dst % d.radix * d.src
+    }
+    j = i
+  }
+  j
+}
+
+///|
+/// Trace an output offset to its original input, without an inverse table.
+pub fn Plan::backward_index(
+  self : Plan,
+  index : Int32,
+) -> Int32 raise AxisError {
+  self.check_index(index)
+  self.source(index)
+}
