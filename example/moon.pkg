@@ -1,0 +1,6 @@
+import {
+  "tc-adventureking/moonaxis",
+  "moonbitlang/core/debug",
+}
+
+pkgtype(kind: "executable")
