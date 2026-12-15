@@ -7,7 +7,7 @@ the MoonBit standard library.
 
 ## Start with stereo audio
 
-In a MoonBit module, run `moon add tc-adventureking/moonaxis@0.1.0`.
+In a MoonBit module, run `moon add tc-adventureking/moonaxis@0.2.0`.
 Use the following files in an executable package.
 
 `moon.pkg`
@@ -71,6 +71,59 @@ fn main raise {
 }
 ```
 
+## Fetch just one image patch
+
+Use the same `moon.pkg` as above. Here a flat array of source offsets stands
+in for image storage. The callback can instead fetch a slice from a file
+or a cache. The window never asks for pixels outside the selected patch.
+
+```moonbit
+///|
+fn main raise {
+  let plan = @moonaxis.compile(
+    "(h p) (w q) c -> (h w) (p q c)",
+    [224, 224, 3],
+    sizes={ "p": 16, "q": 16 },
+  )
+  let grid = plan.tiles([1, 768])
+  let patch = grid.tile(15)
+  let mut requests = 0
+  let pixels = patch.read((start, length) => {
+    requests += 1
+    Array::makei(length, i => start + i)
+  })
+  println(requests) // 16 rows, each containing 48 elements
+  println(pixels[51]) // 11475
+  let (tile, offset) = grid.locate(11475)
+  println("\{tile} \{offset}") // 15 51
+}
+```
+
+At zero-based patch 15 the first pixel is at row 16, column 16.
+Offset 51 is the red channel of the pixel one row down and one column
+across. Its input offset is `(17 * 224 + 17) * 3 = 11475`.
+
+## Select and edit an output window
+
+A window selects **output** coordinates. Each axis starts at `origin`
+and takes `shape` entries with an optional signed, nonzero step. Entries
+are packed in row-major order. For a two-frame stereo plan, this example
+edits both left samples in reverse time order, leaving the right side intact.
+
+```moonbit
+///|
+fn main raise {
+  let p = @moonaxis.compile("(t c) -> c t", [4], sizes={ "c": 2 })
+  let samples = [10, 20, 30, 40]
+  let left = p.window([0, 1], [1, 2], steps=[1, -1])
+  let values = left.apply(samples)
+  println("\{values[0]} \{values[1]}") // 30 10
+  left.write_back(samples, [31, 11])
+  p.apply_in_place(samples)
+  println("\{samples[0]} \{samples[1]} \{samples[2]} \{samples[3]}") // 11 31 20 40
+}
+```
+
 ## Validation
 
 * Each side must be nonempty. Each name occurs once on each side. Groups
@@ -81,6 +134,10 @@ fn main raise {
   backend memory limits.
 * Errors raise `AxisError`. Cases are `Syntax` (offset and reason),
   `InvalidAxis`, `InvalidShape` and `OutOfBounds`.
+* Window arguments have the output rank. Each nonempty axis must stay in
+  bounds. A zero extent makes the window empty and allows that axis to start
+  one past its end. All other axes are still checked. Empty windows make
+  no reads. Tile dimensions must be positive and can exceed the output.
 
 ## API
 
@@ -94,7 +151,23 @@ fn main raise {
 | `plan.forward_coords(xs)`, `backward_coords(ys)` | The same queries using multidimensional coordinates |
 | `plan.inverse()`, `plan.then(next)` | Reverse a plan or run this one first and next second. Shapes must match dimension by dimension |
 | `plan.apply(data)`, `apply_range(data, start, stop)` | A new array containing all output or just `[start, stop)`. Both require a complete input |
+| `plan.apply_into(data, target)`, `plan.apply_in_place(data)` | Write to an existing full-length array. Aliased buffers use the in-place algorithm |
 | `rearrange(data, rule, shape, sizes~)` | Compile and apply once |
+| `plan.window(origin, shape, steps~)` | A selection with optional steps, defaulting to one per axis |
+| `window.origin()`, `shape()`, `size()` | Start coordinates, packed shape and element count |
+| `window.source_index(i)`, `offset_of(source)` | Packed index to original input index and back. A valid source outside the selection returns `None` |
+| `window.spans(max_length~)` | Lazy contiguous input runs in packed order. Each `ReadSpan` has `source`, `offset` in the packed result, and `length` |
+| `window.read(fetch, max_length~)` | Collect a packed array by calling `fetch(source, length)` once per span |
+| `window.apply(data)`, `write_back(data, values)` | Gather or update selected positions in a full input. Write-back checks both lengths before mutation and snapshots aliased values |
+| `plan.tiles(tile_shape)` | A lazy grid over the output, clipping the last tile on each axis |
+| `grid.shape()`, `size()`, `tile(i)`, `iter()` | Tile counts per axis, total count, random access and row-major traversal |
+| `grid.locate(source)` | Tile index and packed offset for an original input index, using actual edge dimensions |
+
+All lengths are in elements. The optional `max_length` defaults to 65,536
+and must be positive. A reader must return exactly the requested length.
+Reader errors propagate. A wrong length raises `InvalidShape`. To process
+an output larger than memory, iterate over spans or tiles instead of
+collecting the entire window with `read`.
 
 ## How the mapping works
 
@@ -109,6 +182,13 @@ For A named axes across all stages, plan storage and single-point lookup
 are O(A). Gathering K outputs costs O((K+1) A) in the worst case and uses
 O(K) output space. No intermediate data arrays are created between stages.
 Array elements are copied by value or reference according to their type.
+
+Window and grid metadata require O(output rank) space. The span iterator
+intersects a window's contiguous rows with the plan's aligned runs, joining
+adjacent source ranges until it reaches the read limit or a discontinuity.
+Producing one span may inspect several runs. In-place execution follows permutation
+cycles of preserved blocks. For B blocks it uses a bitmap of ceil(B / 32)
+32-bit words and swaps values directly. A single block requires no bitmap.
 
 ## Build from source
 

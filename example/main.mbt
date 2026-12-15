@@ -5,10 +5,10 @@ fn main raise {
     "h": 8,
   })
   let features = Array::makei(heads.size(), i => i.to_double())
-  let separated = heads.apply(features)
-  let merged = heads.inverse().apply(separated)
+  heads.apply_in_place(features)
   println("Attention heads " + @debug.to_string(heads.output_shape()))
-  println("Merged feature at [0,1,67] = " + merged[512 + 67].to_string())
+  heads.inverse().apply_in_place(features)
+  println("Merged feature at [0,1,67] = " + features[512 + 67].to_string())
 
   // Locate one channel inside a 16x16 RGB patch without reading pixels.
   let patches = @moonaxis.compile(
@@ -21,6 +21,14 @@ fn main raise {
     "Patch 15, offset 51 comes from " +
     @debug.to_string(patches.backward_coords([15, 51])),
   )
+  // A storage adapter can read just these runs from an image file.
+  let patch = patches.tiles([1, 768]).tile(15)
+  let mut reads = 0
+  let pixels = patch.read((start, count) => {
+    reads += 1
+    Array::makei(count, i => start + i)
+  })
+  println("Fetched \{pixels.length()} elements in \{reads} reads")
 
   // Read just the left channel. Put the channels back in interleaved order.
   let stereo = @moonaxis.compile("(t c) -> c t", [4], sizes={ "c": 2 })
@@ -29,4 +37,7 @@ fn main raise {
   let planar = stereo.apply(samples)
   println("Planar " + planar.join(" "))
   println("Interleaved " + stereo.inverse().apply(planar).join(" "))
+  let left = stereo.window([0, 1], [1, 2], steps=[1, -1])
+  left.write_back(samples, ["new1", "new0"])
+  println("Edited left channel " + samples.join(" "))
 }
