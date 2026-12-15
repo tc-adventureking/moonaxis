@@ -26,7 +26,38 @@ pub fn[T] Plan::apply_range(
       "output range [\{start}, \{stop}) outside [0, \{self.count})",
     )
   }
-  Array::makei(stop - start, j => data[self.source(start + j)])
+  let block = self.block_size()
+  if block == 1 {
+    return Array::makei(stop - start, j => data[self.source(start + j)])
+  }
+  let out : Array[T] = Array(capacity=stop - start)
+  let mut pos = start
+  while pos < stop {
+    let n = (stop - pos).min(block - pos % block)
+    let from = self.source(pos)
+    out.append(data[from:from + n])
+    pos += n
+  }
+  out
+}
+
+///|
+/// A common divisor of all unchanged suffixes is a safe copy granularity:
+/// each aligned block stays contiguous through every stage, in either direction.
+fn Plan::block_size(self : Plan) -> Int32 {
+  let mut block = self.count
+  for ds in self.stages {
+    guard !ds.is_empty() else { return 1 }
+    let tail = ds[ds.length() - 1]
+    guard tail.src == 1 && tail.dst == 1 else { return 1 }
+    let mut n = tail.radix
+    while n > 0 {
+      let r = block % n
+      block = n
+      n = r
+    }
+  }
+  block
 }
 
 ///|

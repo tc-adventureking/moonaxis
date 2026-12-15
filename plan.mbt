@@ -51,7 +51,18 @@ pub fn Pattern::bind(
     for name in group {
       let radix = lengths[name]
       stride = stride / radix
-      digits.push({ radix, src: stride, dst: targets[name], })
+      if radix == 1 {
+        continue
+      }
+      let dst = targets[name]
+      // Adjacent axes with the same order in both layouts form one digit.
+      // They need not share an input or output parenthesis.
+      let last = digits.length() - 1
+      if last >= 0 && digits[last].dst == radix * dst {
+        digits[last] = { radix: digits[last].radix * radix, src: stride, dst, }
+      } else {
+        digits.push({ radix, src: stride, dst, })
+      }
     }
   }
   { input: shape.copy(), output, count, stages: [digits], }
