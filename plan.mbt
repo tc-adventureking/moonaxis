@@ -120,3 +120,24 @@ pub fn Plan::backward_index(
   self.check_index(index)
   self.source(index)
 }
+
+///|
+/// Apply this plan first, then the next. Coordinates between stages are
+/// row-major and their shapes must agree, even if axis names change.
+pub fn Plan::then(self : Plan, next : Plan) -> Plan raise AxisError {
+  guard self.output.length() == next.input.length() else {
+    raise InvalidShape(
+      "cannot compose ranks \{self.output.length()} and \{next.input.length()}",
+    )
+  }
+  for k, n in self.output {
+    if n != next.input[k] {
+      raise InvalidShape(
+        "composition axis \{k}: expected \{n}, got \{next.input[k]}",
+      )
+    }
+  }
+  let stages = self.stages.copy()
+  stages.append(next.stages)
+  { input: self.input, output: next.output, count: self.count, stages, }
+}
