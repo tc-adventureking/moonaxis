@@ -1,4 +1,14 @@
 ///|
+fn[T] error_of(run : () -> T raise @moonaxis.AxisError) -> @moonaxis.AxisError? {
+  try {
+    ignore(run())
+    None
+  } catch {
+    err => Some(err)
+  }
+}
+
+///|
 test "parse once and infer grouped dimensions for different batches" {
   let pattern = @moonaxis.parse(" b  t (Heads_2 d) -> b Heads_2 t d ")
   assert_eq(pattern.input_rank(), 3)
@@ -40,13 +50,7 @@ test "syntax errors include offsets and axis names must form a bijection" {
   }
   for rule in ["a a -> a", "a -> a a", "a -> b", "a b -> b"] {
     assert_true(
-      try {
-        ignore(@moonaxis.parse(rule))
-        false
-      } catch {
-        @moonaxis.InvalidAxis(_) => true
-        _ => false
-      },
+      error_of(() => @moonaxis.parse(rule)) is Some(@moonaxis.InvalidAxis(_)),
     )
   }
 }
@@ -66,32 +70,17 @@ test "reject ambiguous, inconsistent, unused and overflowing sizes" {
   ]
   for (shape, sizes) in bad {
     assert_true(
-      try {
-        ignore(pair.bind(shape, sizes~))
-        false
-      } catch {
-        @moonaxis.InvalidShape(_) => true
-        _ => false
-      },
+      error_of(() => pair.bind(shape, sizes~))
+      is Some(@moonaxis.InvalidShape(_)),
     )
   }
   assert_true(
-    try {
-      ignore(pair.bind([6], sizes={ "a": 2, "extra": 1 }))
-      false
-    } catch {
-      @moonaxis.InvalidAxis(_) => true
-      _ => false
-    },
+    error_of(() => pair.bind([6], sizes={ "a": 2, "extra": 1 }))
+    is Some(@moonaxis.InvalidAxis(_)),
   )
   assert_true(
-    try {
-      ignore(@moonaxis.compile("a b -> b a", [65536, 65536]))
-      false
-    } catch {
-      @moonaxis.InvalidShape(_) => true
-      _ => false
-    },
+    error_of(() => @moonaxis.compile("a b -> b a", [65536, 65536]))
+    is Some(@moonaxis.InvalidShape(_)),
   )
 }
 
@@ -105,13 +94,7 @@ test "trace a billion-element axis cycle without allocating data" {
   }
   for i in [-1, 1000000000] {
     assert_true(
-      try {
-        ignore(plan.backward_index(i))
-        false
-      } catch {
-        @moonaxis.OutOfBounds(_) => true
-        _ => false
-      },
+      error_of(() => plan.backward_index(i)) is Some(@moonaxis.OutOfBounds(_)),
     )
   }
 }
@@ -142,23 +125,12 @@ test "equal shapes can encode different RGB layouts" {
     }
   }
   assert_true(
-    try {
-      ignore(rgb.backward_coords([0]))
-      false
-    } catch {
-      @moonaxis.InvalidShape(_) => true
-      _ => false
-    },
+    error_of(() => rgb.backward_coords([0])) is Some(@moonaxis.InvalidShape(_)),
   )
   for point in [[0, 18], [-1, 0], [4, 0]] {
     assert_true(
-      try {
-        ignore(rgb.backward_coords(point))
-        false
-      } catch {
-        @moonaxis.OutOfBounds(_) => true
-        _ => false
-      },
+      error_of(() => rgb.backward_coords(point))
+      is Some(@moonaxis.OutOfBounds(_)),
     )
   }
 }
@@ -169,13 +141,7 @@ test "composition requires matching ranks and dimensions" {
   let flat = @moonaxis.compile("x -> x", [6])
   for next in [first, flat] {
     assert_true(
-      try {
-        ignore(first.then(next))
-        false
-      } catch {
-        @moonaxis.InvalidShape(_) => true
-        _ => false
-      },
+      error_of(() => first.then(next)) is Some(@moonaxis.InvalidShape(_)),
     )
   }
 }

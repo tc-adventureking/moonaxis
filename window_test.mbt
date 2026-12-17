@@ -39,22 +39,12 @@ test "negative and decimated window maps in both directions" {
   }
   for s in [-1, 60] {
     assert_true(
-      try {
-        ignore(w.offset_of(s))
-        false
-      } catch {
-        _ => true
-      },
+      error_of(() => w.offset_of(s)) is Some(@moonaxis.OutOfBounds(_)),
     )
   }
   for j in [-1, 12] {
     assert_true(
-      try {
-        ignore(w.source_index(j))
-        false
-      } catch {
-        _ => true
-      },
+      error_of(() => w.source_index(j)) is Some(@moonaxis.OutOfBounds(_)),
     )
   }
 }
@@ -66,12 +56,7 @@ test "empty dimensions and invalid windows" {
   assert_eq(w.size(), 0)
   assert_eq(w.offset_of(19), None)
   assert_true(
-    try {
-      ignore(w.source_index(0))
-      false
-    } catch {
-      _ => true
-    },
+    error_of(() => w.source_index(0)) is Some(@moonaxis.OutOfBounds(_)),
   )
   for
     (start, shape, steps) in [
@@ -79,20 +64,24 @@ test "empty dimensions and invalid windows" {
       ([0, 0], [1], [1, 1]),
       ([0, 0], [1, 1], [1]),
       ([0, 0], [1, 1], [1, 0]),
+      ([0, 0], [-1, 1], [1, 1]),
+    ] {
+    assert_true(
+      error_of(() => p.window(start, shape, steps~))
+      is Some(@moonaxis.InvalidShape(_)),
+    )
+  }
+  for
+    (start, shape, steps) in [
       ([5, 0], [1, 1], [-1, 1]),
       ([-1, 0], [0, 0], [1, 1]),
-      ([0, 0], [-1, 1], [1, 1]),
       ([0, 0], [0, 6], [1, 1]),
       ([3, 1], [3, 1], [1, 1]),
       ([0, 1], [1, 3], [1, -1]),
     ] {
     assert_true(
-      try {
-        ignore(p.window(start, shape, steps~))
-        false
-      } catch {
-        _ => true
-      },
+      error_of(() => p.window(start, shape, steps~))
+      is Some(@moonaxis.OutOfBounds(_)),
     )
   }
 }
@@ -112,12 +101,8 @@ test "minimum signed steps and large shape without storage" {
   assert_eq(full.source_index(2147483646), 2147483646)
   for step in [-2147483648, 2147483647, 2] {
     assert_true(
-      try {
-        ignore(p.window([1], [2147483647], steps=[step]))
-        false
-      } catch {
-        _ => true
-      },
+      error_of(() => p.window([1], [2147483647], steps=[step]))
+      is Some(@moonaxis.OutOfBounds(_)),
     )
   }
 }
@@ -170,12 +155,8 @@ test "lazy size limits near Int32 maximum" {
   assert_eq(last, [2147483645, 2147483646])
   for limit in [0, -1] {
     assert_true(
-      try {
-        ignore(w.spans(max_length=limit))
-        false
-      } catch {
-        _ => true
-      },
+      error_of(() => w.spans(max_length=limit))
+      is Some(@moonaxis.InvalidShape(_)),
     )
   }
 }
@@ -189,30 +170,13 @@ test "write back snapshots aliases and validates first" {
   w.write_back(data, data)
   assert_eq(data, exp)
   assert_true(
-    try {
-      w.write_back(data, ["a"])
-      false
-    } catch {
-      _ => true
-    },
+    error_of(() => w.write_back(data, ["a"])) is Some(@moonaxis.InvalidShape(_)),
   )
   assert_true(
-    try {
-      w.write_back(["b"], data)
-      false
-    } catch {
-      _ => true
-    },
+    error_of(() => w.write_back(["b"], data)) is Some(@moonaxis.InvalidShape(_)),
   )
   assert_eq(data, exp)
-  assert_true(
-    try {
-      ignore(w.apply(["a"]))
-      false
-    } catch {
-      _ => true
-    },
-  )
+  assert_true(error_of(() => w.apply(["a"])) is Some(@moonaxis.InvalidShape(_)))
 }
 
 ///|
@@ -326,34 +290,15 @@ test "tile bounds and malformed widths" {
   let p = @moonaxis.compile("x y -> y x", [2, 3])
   for shape in [[], [1], [2, 3, 4], [0, 1], [3, -2]] {
     assert_true(
-      try {
-        ignore(p.tiles(shape))
-        false
-      } catch {
-        _ => true
-      },
+      error_of(() => p.tiles(shape)) is Some(@moonaxis.InvalidShape(_)),
     )
   }
   let g = p.tiles([2, 2])
   for i in [-1, 2] {
-    assert_true(
-      try {
-        ignore(g.tile(i))
-        false
-      } catch {
-        _ => true
-      },
-    )
+    assert_true(error_of(() => g.tile(i)) is Some(@moonaxis.OutOfBounds(_)))
   }
   for i in [-1, 6] {
-    assert_true(
-      try {
-        ignore(g.locate(i))
-        false
-      } catch {
-        _ => true
-      },
-    )
+    assert_true(error_of(() => g.locate(i)) is Some(@moonaxis.OutOfBounds(_)))
   }
 }
 

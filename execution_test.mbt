@@ -15,13 +15,8 @@ test "generic rearrangement preserves input and every half-open slice" {
   }
   for (start, stop) in [(-1, 0), (1, 0), (0, 5)] {
     assert_true(
-      try {
-        ignore(p.apply_range(samples, start, stop))
-        false
-      } catch {
-        @moonaxis.OutOfBounds(_) => true
-        _ => false
-      },
+      error_of(() => p.apply_range(samples, start, stop))
+      is Some(@moonaxis.OutOfBounds(_)),
     )
   }
   assert_eq(
@@ -49,6 +44,8 @@ test "composed plans copy partial blocks and preserve element identity" {
   p.apply_into(result, result)
   for i, item in result {
     assert_true(physical_equal(item, expected[i]))
+    assert_eq(p.forward_index(item[0]), i)
+    assert_eq(p.backward_index(i), item[0])
   }
   p.inverse().apply_in_place(result)
   for i, item in result {
@@ -86,13 +83,7 @@ test "validate source and destination before moving any elements" {
   let full = [0, 1, 2, 3]
   for (src, dst) in [(short, full), (full, short), (short, short)] {
     assert_true(
-      try {
-        p.apply_into(src, dst)
-        false
-      } catch {
-        @moonaxis.InvalidShape(_) => true
-        _ => false
-      },
+      error_of(() => p.apply_into(src, dst)) is Some(@moonaxis.InvalidShape(_)),
     )
   }
   assert_eq(short, [3, 2, 1])
