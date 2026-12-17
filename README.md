@@ -7,7 +7,7 @@ the MoonBit standard library.
 
 ## Start with stereo audio
 
-In a MoonBit module, run `moon add tc-adventureking/moonaxis@0.2.0`.
+In a MoonBit module, run `moon add tc-adventureking/moonaxis@0.2.1`.
 Use the following files in an executable package.
 
 `moon.pkg`

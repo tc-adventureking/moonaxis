@@ -1,6 +1,6 @@
 name = "tc-adventureking/moonaxis"
 
-version = "0.2.0"
+version = "0.2.1"
 
 description = "Reversible named-axis layouts for MoonBit arrays with strided windows, tiled reads and in-place permutations."
 
