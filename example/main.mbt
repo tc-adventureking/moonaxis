@@ -37,7 +37,9 @@ fn main raise {
   let planar = stereo.apply(samples)
   println("Planar " + planar.join(" "))
   println("Interleaved " + stereo.inverse().apply(planar).join(" "))
-  let left = stereo.window([0, 1], [1, 2], steps=[1, -1])
-  left.write_back(samples, ["new1", "new0"])
-  println("Edited left channel " + samples.join(" "))
+  // Read backwards and write forwards so only the left channel reverses.
+  let audio = [10, 20, 30, 40]
+  let reversed = stereo.window([0, 1], [1, 2], steps=[1, -1]).apply(audio)
+  stereo.window([0, 0], [1, 2]).write_back(audio, reversed)
+  println("Reversed left channel " + @debug.to_string(audio))
 }

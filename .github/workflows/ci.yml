@@ -22,4 +22,9 @@ jobs:
       - run: moon fmt --check
       - run: moon check --deny-warn --target ${{ matrix.target }}
       - run: moon build --target ${{ matrix.target }}
+      - name: Run public API tests and reject empty suites
+        shell: bash
+        run: |
+          moon test --target ${{ matrix.target }} --deny-warn 2>&1 | tee "$RUNNER_TEMP/moon-test.log"
+          grep -Eq 'Total tests: [1-9][0-9]*, passed: [1-9][0-9]*, failed: 0' "$RUNNER_TEMP/moon-test.log"
       - run: moon run example --target ${{ matrix.target }}
