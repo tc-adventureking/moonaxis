@@ -107,8 +107,8 @@ across. Its input offset is `(17 * 224 + 17) * 3 = 11475`.
 
 A window selects **output** coordinates. Each axis starts at `origin`
 and takes `shape` entries with an optional signed, nonzero step. Entries
-are packed in row-major order. For a two-frame stereo plan, this example
-edits both left samples in reverse time order, leaving the right side intact.
+are packed in row-major order. To reverse just the left channel, read it
+backwards and write it forwards. The right samples stay in place.
 
 ```moonbit
 ///|
@@ -118,9 +118,8 @@ fn main raise {
   let left = p.window([0, 1], [1, 2], steps=[1, -1])
   let values = left.apply(samples)
   println("\{values[0]} \{values[1]}") // 30 10
-  left.write_back(samples, [31, 11])
-  p.apply_in_place(samples)
-  println("\{samples[0]} \{samples[1]} \{samples[2]} \{samples[3]}") // 11 31 20 40
+  p.window([0, 0], [1, 2]).write_back(samples, values)
+  println("\{samples[0]} \{samples[1]} \{samples[2]} \{samples[3]}") // 30 20 10 40
 }
 ```
 
@@ -190,7 +189,7 @@ Producing one span may inspect several runs. In-place execution follows permutat
 cycles of preserved blocks. For B blocks it uses a bitmap of ceil(B / 32)
 32-bit words and swaps values directly. A single block requires no bitmap.
 
-## Build from source
+## Build and test from source
 
 CI uses MoonBit 1.0.0-rc1 (`3c0520448`). From the repository root run
 
@@ -198,12 +197,32 @@ CI uses MoonBit 1.0.0-rc1 (`3c0520448`). From the repository root run
 moon fmt --check
 moon check --target wasm-gc --deny-warn
 moon build --target wasm-gc
+moon test --target wasm-gc --deny-warn
 moon run example --target wasm-gc
 ```
 
 Substitute `wasm`, `js` or `native` for `wasm-gc`. JS requires Node.js.
 Native CI uses Linux with GCC. The [example](example/main.mbt) prints results
-for all three layouts above.
+for all three layouts above. Look for the shape `[2, 8, 128, 64]`, a patch
+of 768 elements fetched in 16 reads, and the audio result `[30, 20, 10, 40]`.
+
+The [workflow](.github/workflows/ci.yml) runs the same steps on all four
+targets. The tests use the public API and require no external datasets.
+
+* [Plans](plan_test.mbt) check parser diagnostics, dimension inference,
+  large logical shapes, coordinate mapping and incompatible compositions.
+* [Execution](execution_test.mbt) compares buffer reuse and in-place cycles
+  with a direct transpose and checks composition, ranges and attention heads.
+* [Windows](window_test.mbt) verify signed strides, reader errors, RGB row
+  requests, stereo write-back, aliasing and clipped tiles.
+
+For a local report of executable lines in the library, run
+
+```sh
+moon coverage clean
+moon coverage analyze -p tc-adventureking/moonaxis
+moon coverage report -f full_summary -p tc-adventureking/moonaxis
+```
 
 ## Origin
 
