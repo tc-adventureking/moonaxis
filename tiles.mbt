@@ -1,10 +1,10 @@
 ///|
 /// A row-major grid of output windows. Boundary tiles are clipped, never padded.
-pub struct TileGrid {
-  priv plan : Plan
-  priv widths : Array[Int32]
-  priv dimensions : Array[Int32]
-  priv count : Int32
+struct TileGrid {
+  plan : Plan
+  widths : Array[Int32]
+  dimensions : Array[Int32]
+  count : Int32
 }
 
 ///|

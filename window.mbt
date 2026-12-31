@@ -1,12 +1,12 @@
 ///|
 /// A rectangular selection in a plan's output, packed in row-major order.
 /// Each axis visits origin + i * step for i in [0, shape).
-pub struct Window {
-  priv plan : Plan
-  priv start : Array[Int32]
-  priv extent : Array[Int32]
-  priv steps : Array[Int32]
-  priv count : Int32
+struct Window {
+  plan : Plan
+  start : Array[Int32]
+  extent : Array[Int32]
+  steps : Array[Int32]
+  count : Int32
 }
 
 ///|

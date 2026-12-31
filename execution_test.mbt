@@ -107,3 +107,40 @@ test "split attention heads, transform values and merge into the original layout
     assert_eq(x, i + i / 4 % 2)
   }
 }
+
+///|
+test "all six axis orders agree with a direct three-dimensional scatter" {
+  // Construct the expected array from input coordinates only. This also
+  // exercises layouts where one or more axes collapse to length one.
+  let orders = [
+    ("a b c", 0, 1, 2),
+    ("a c b", 0, 2, 1),
+    ("b a c", 1, 0, 2),
+    ("b c a", 1, 2, 0),
+    ("c a b", 2, 0, 1),
+    ("c b a", 2, 1, 0),
+  ]
+  for (rhs, x, y, z) in orders {
+    let rule = @moonaxis.parse("a b c -> " + rhs)
+    for a in 1..<=3 {
+      for b in 1..<=3 {
+        for c in 1..<=4 {
+          let shape = [a, b, c]
+          let p = rule.bind(shape)
+          let input = Array::makei(a * b * c, i => i)
+          let expected = Array::make(input.length(), -1)
+          for i in input {
+            let xyz = [i / (b * c), i / c % b, i % c]
+            let j = (xyz[x] * shape[y] + xyz[y]) * shape[z] + xyz[z]
+            expected[j] = i
+            assert_eq(p.forward_index(i), j)
+            assert_eq(p.backward_index(j), i)
+          }
+          assert_eq(p.apply(input), expected)
+          p.apply_in_place(input)
+          assert_eq(input, expected)
+        }
+      }
+    }
+  }
+}
