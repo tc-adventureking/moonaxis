@@ -1,0 +1,9 @@
+Attention heads [2, 8, 128, 64]
+Merged feature at [0,1,67] = 579
+RGB patches [196, 768]
+Patch 15, offset 51 comes from [17, 17, 0]
+Fetched 768 elements in 16 reads
+Left channel L0 L1
+Planar L0 L1 R0 R1
+Interleaved L0 R0 L1 R1
+Reversed left channel [30, 20, 10, 40]

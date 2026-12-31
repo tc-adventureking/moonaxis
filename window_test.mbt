@@ -322,3 +322,35 @@ test "read limits split a contiguous row and adjacent rows may coalesce" {
     .to_array()
   assert_eq(parts, [(1, 0, 3), (6, 3, 3), (11, 6, 3)])
 }
+
+///|
+test "strided reads and edits cross a regrouped plan boundary" {
+  // Transpose [4, 6], then split the six rows into two groups of three.
+  // The final layout is [3, 4, 2]. Read rows 2 and 0, columns 1 and 3.
+  let first = @moonaxis.compile("x y -> y x", [4, 6])
+  let second = @moonaxis.compile("(g r) x -> r x g", [6, 4], sizes={ "g": 2 })
+  let p = first.then(second)
+  let w = p.window([2, 1, 0], [2, 2, 2], steps=[-2, 2, 1])
+  let expected : Array[Int32] = []
+  for r in [2, 0] {
+    for x in [1, 3] {
+      for g in [0, 1] {
+        expected.push(x * 6 + g * 3 + r)
+      }
+    }
+  }
+  let input = Array::makei(24, i => i)
+  for limit in [1, 3, 8] {
+    let values = w.read(
+      (start, n) => input[start:start + n].to_owned(),
+      max_length=limit,
+    )
+    assert_eq(values, expected)
+  }
+  let edited = input.copy()
+  w.write_back(edited, expected.map(i => i + 100))
+  for i, value in edited {
+    let selected = i / 6 % 2 == 1 && i % 3 != 1
+    assert_eq(value, if selected { i + 100 } else { i })
+  }
+}

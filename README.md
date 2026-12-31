@@ -5,9 +5,17 @@ both directions, even if you only know the shape. Plans store axis sizes and
 strides and never allocate a per-element lookup table. The only dependency is
 the MoonBit standard library.
 
+[Mooncakes package and API](https://mooncakes.io/docs/tc-adventureking/moonaxis) · [CI results](https://github.com/tc-adventureking/moonaxis/actions/workflows/ci.yml) · [Run the source example](#build-and-test-from-source)
+
 ## Start with stereo audio
 
-In a MoonBit module, run `moon add tc-adventureking/moonaxis@0.2.1`.
+Install the [MoonBit toolchain](https://www.moonbitlang.com/download/).
+To use the published library, run this in your MoonBit module.
+
+```sh
+moon add tc-adventureking/moonaxis@0.2.1
+```
+
 Use the following files in an executable package.
 
 `moon.pkg`
@@ -191,13 +199,20 @@ cycles of preserved blocks. For B blocks it uses a bitmap of ceil(B / 32)
 
 ## Build and test from source
 
-CI uses MoonBit 1.0.0-rc1 (`3c0520448`). From the repository root run
+Use **moonc 1.0.0-rc3 or later**. CI pins the compiler and core to
+`1.0.0-rc3+59b6157b9` and checks the compiler version before building.
+The repository includes the rc3 fixes for strict warning checks.
+To reproduce CI, start from a fresh checkout.
 
 ```sh
+git clone https://github.com/tc-adventureking/moonaxis.git
+cd moonaxis
+moon version --all
 moon fmt --check
 moon check --target wasm-gc --deny-warn
 moon build --target wasm-gc
 moon test --target wasm-gc --deny-warn
+moon test --release --target wasm-gc --deny-warn
 moon run example --target wasm-gc
 ```
 
@@ -206,15 +221,17 @@ Native CI uses Linux with GCC. The [example](example/main.mbt) prints results
 for all three layouts above. Look for the shape `[2, 8, 128, 64]`, a patch
 of 768 elements fetched in 16 reads, and the audio result `[30, 20, 10, 40]`.
 
-The [workflow](.github/workflows/ci.yml) runs the same steps on all four
-targets. The tests use the public API and require no external datasets.
+The [workflow](.github/workflows/ci.yml) runs debug and release tests on all
+four targets and compares the example with the [expected output](example/expected.txt).
+Tests use the public API and require no external datasets.
 
 * [Plans](plan_test.mbt) check parser diagnostics, dimension inference,
   large logical shapes, coordinate mapping and incompatible compositions.
 * [Execution](execution_test.mbt) compares buffer reuse and in-place cycles
   with a direct transpose and checks composition, ranges and attention heads.
+  A separate coordinate calculation checks all six axis orders on 36 input shapes.
 * [Windows](window_test.mbt) verify signed strides, reader errors, RGB row
-  requests, stereo write-back, aliasing and clipped tiles.
+  requests, stereo write-back, aliasing, clipped tiles and edits through composed plans.
 
 For a local report of executable lines in the library, run
 

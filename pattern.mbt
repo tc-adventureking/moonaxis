@@ -10,9 +10,9 @@ pub(all) suberror AxisError {
 
 ///|
 /// Parsed names and groups, independent of any concrete array.
-pub struct Pattern {
-  priv left : Array[Array[String]]
-  priv right : Array[Array[String]]
+struct Pattern {
+  left : Array[Array[String]]
+  right : Array[Array[String]]
 }
 
 ///|

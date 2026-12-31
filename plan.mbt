@@ -7,11 +7,11 @@ priv struct Digit {
 
 ///|
 /// A reusable permutation. All arrays are private and never mutated after compilation.
-pub struct Plan {
-  priv input : Array[Int32]
-  priv output : Array[Int32]
-  priv count : Int32
-  priv stages : Array[Array[Digit]]
+struct Plan {
+  input : Array[Int32]
+  output : Array[Int32]
+  count : Int32
+  stages : Array[Array[Digit]]
 }
 
 ///|
